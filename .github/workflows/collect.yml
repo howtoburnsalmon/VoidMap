@@ -1,0 +1,184 @@
+name: collect
+
+# 巡回収集: 1回に最大5時間ずつ進め、終わったら自分で次の回を起動する（重ならないよう同時実行は1つまで）。
+# 6時間ごとの定時実行は、連鎖が何かの拍子に切れたときの保険。
+# 回の中身は2種類:
+# - 収集: スター10以上・topicありの全リポジトリを巡回する。一周取り終えたら集計し、日付つきの版を
+#   Releases（v<周>）に置いて GitHub Pages を更新し、次の周を始める。
+# - 日陰の調査: 版ができたら、その版の空白を1組ずつ検索して、スター0〜9の層やtopicなしのリポジトリに
+#   試みがあるかを調べる（probe.py）。終わったら同じ版に書き足して Pages を更新し、収集に戻る。
+# 生データは git に入れず、Actions のキャッシュで実行をまたいで引き継ぐ。
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/collect.yml"
+  schedule:
+    - cron: "17 */6 * * *"
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      built: ${{ steps.build.outputs.built || steps.probe.outputs.built }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy==2.1.3 scipy==1.14.1 pillow==11.0.0
+      - name: Pick what this run does
+        id: mode
+        run: |
+          if [ -f data/probe-pending.txt ]; then echo "mode=probe" >> "$GITHUB_OUTPUT"; echo "tag=$(cat data/probe-pending.txt)" >> "$GITHUB_OUTPUT";
+          else echo "mode=collect" >> "$GITHUB_OUTPUT"; fi
+
+      # ---- 収集 ----
+      - name: Restore sweep in progress
+        if: steps.mode.outputs.mode == 'collect'
+        uses: actions/cache/restore@v4
+        with:
+          path: data/current
+          key: sweep-${{ github.run_id }}
+          restore-keys: sweep-
+      - name: Collect
+        if: steps.mode.outputs.mode == 'collect'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUDGET_SECONDS: "18000"
+        run: python -u collect.py
+      - name: Build and release a version when a sweep is complete
+        id: build
+        if: steps.mode.outputs.mode == 'collect'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f data/current/COMPLETE ]; then echo "built=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          SWEEP=$(python -c 'import json;print(json.load(open("data/current/state.json"))["sweep"])')
+          PREV_TAG=$(gh release list --limit 100 --json tagName -q '.[].tagName' | grep '^v' | grep -v "^v$SWEEP$" | head -n 1 || true)
+          if [ -n "$PREV_TAG" ]; then gh release download "$PREV_TAG" --pattern pairs.json --pattern stats.json -D prev; fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+          python build.py
+          python og.py
+          python diff.py
+          gh release create "v$SWEEP" out/* --title "空白地図 $SWEEP" --notes-file notes.md \
+            || gh release upload "v$SWEEP" out/* --clobber
+          mkdir -p _site/data
+          cp -r site/. _site/
+          cp out/topics.json out/pairs.json out/stats.json out/changes.json _site/data/
+          cp out/og.png _site/og.png
+          cp data/snapshots.json _site/data/versions.json
+          echo "v$SWEEP" > data/probe-pending.txt
+          python collect.py reset
+          echo "built=true" >> "$GITHUB_OUTPUT"
+      - name: Save sweep in progress
+        if: always() && steps.mode.outputs.mode == 'collect'
+        uses: actions/cache/save@v4
+        with:
+          path: data/current
+          key: sweep-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # ---- 日陰の調査 ----
+      - name: Restore probe in progress
+        if: steps.mode.outputs.mode == 'probe'
+        uses: actions/cache/restore@v4
+        with:
+          path: data/probe
+          key: probe-${{ github.run_id }}
+          restore-keys: probe-
+      - name: Probe the voids of the latest version
+        id: probe
+        if: steps.mode.outputs.mode == 'probe'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUDGET_SECONDS: "18000"
+        run: |
+          TAG="${{ steps.mode.outputs.tag }}"
+          gh release download "$TAG" --pattern pairs.json --pattern stats.json --pattern topics.json \
+            --pattern changes.json --pattern og.png -D out --clobber
+          python -u probe.py
+          if python -c 'import json,sys;sys.exit(0 if json.load(open("data/probe-progress.json"))["complete"] else 1)'; then
+            gh release upload "$TAG" out/pairs.json out/stats.json out/probe.json --clobber
+            mkdir -p _site/data
+            cp -r site/. _site/
+            cp out/topics.json out/pairs.json out/stats.json out/changes.json _site/data/
+            cp out/og.png _site/og.png
+            cp data/snapshots.json _site/data/versions.json
+            rm data/probe-pending.txt
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save probe in progress
+        if: always() && steps.mode.outputs.mode == 'probe'
+        uses: actions/cache/save@v4
+        with:
+          path: data/probe
+          key: probe-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # ---- 共通 ----
+      - name: Upload site for Pages
+        if: steps.build.outputs.built == 'true' || steps.probe.outputs.built == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Commit progress
+        run: |
+          git config user.name "void-map-bot"
+          git config user.email "void-map-bot@users.noreply.github.com"
+          # 生データは git に入れない（過去に入ってしまった分も、ここで追跡をやめる）
+          # （.gitignore にあるので、一度外せば git add -A でまた入ることはない）
+          git rm -r -q --cached --ignore-unmatch data/current data/probe
+          git add -A data
+          if [ "${{ steps.mode.outputs.mode }}" = "probe" ]; then
+            MSG="probe: $(python -c 'import json;s=json.load(open("data/probe-progress.json"));print(s["version"], s["done"], "/", s["total"])')"
+          else
+            MSG="collect: $(python -c 'import json;s=json.load(open("data/progress.json"));print(s["sweep"], "->", s["day"])')"
+          fi
+          git commit -m "$MSG" || echo "nothing to commit"
+          git pull --rebase --autostash
+          git push
+      - name: Start the next run
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run collect.yml --ref "${{ github.event.repository.default_branch }}"
+      - name: Summary
+        if: always()
+        run: |
+          python - >> "$GITHUB_STEP_SUMMARY" << 'PY'
+          import json, os
+          def load(p, d):
+              return json.load(open(p)) if os.path.exists(p) else d
+          s = load("data/progress.json", {}); v = load("data/snapshots.json", []); pr = load("data/probe-progress.json", {})
+          print("### 空白地図: 進み具合")
+          print(f"- 収集中の周: {s.get('sweep', '-')}（次に取る日: {s.get('day', '-')}、集めたリポジトリ {s.get('repos', 0):,}、検索 {s.get('requests', 0):,} 回）")
+          print(f"- 公開済みの版: {len(v)}（最新 {v[-1]['sweep'] if v else 'まだなし'}）")
+          if pr:
+              print(f"- 日陰の調査: 版 {pr['version']} の空白 {pr['done']:,} / {pr['total']:,} 組（{'完了' if pr['complete'] else '調査中'}）")
+          if os.path.exists("data/probe-pending.txt"):
+              print("- 次の回は日陰の調査をする")
+          PY
+
+  publish:
+    needs: collect
+    if: needs.collect.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

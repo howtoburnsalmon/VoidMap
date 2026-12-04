@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>空白地図 ― GitHubのtopicが出会っていない場所</title>
+<meta name="description" content="GitHubのtopic同士の全組み合わせから、あってもおかしくないのに見当たらない「空白」と、人が殺到している「混雑」を描いた地図。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="空白地図 ― GitHubのtopicが出会っていない場所">
+<meta property="og:description" content="あってもおかしくないのに見当たらない組み合わせと、人が殺到している組み合わせの地図。版ごとに更新。">
+<meta property="og:url" content="https://howtoburnsalmon.github.io/VoidMap/">
+<meta property="og:image" content="https://howtoburnsalmon.github.io/VoidMap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗺️</text></svg>">
+<style>
+:root {
+  --paper: #f7f4ec;
+  --ink: #23211d;
+  --muted: #6d685e;
+  --faint: #e6e0d2;
+  --panel: #efeadf;
+  --void: #c8442a;
+  --crowd: #2b4a7e;
+  --normal: #d9d2c1;
+  --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+  --sans: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #171614;
+    --ink: #ebe7dd;
+    --muted: #a39d90;
+    --faint: #34312b;
+    --panel: #211f1b;
+    --void: #ef6a4c;
+    --crowd: #7ea3e0;
+    --normal: #3b3832;
+    color-scheme: dark;
+  }
+}
+*, *::before, *::after { box-sizing: inherit; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.8 var(--sans); }
+main { max-width: 64rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; display: flex; flex-direction: column; gap: 3rem; }
+a { color: inherit; text-underline-offset: .2em; }
+h1 { font: 400 clamp(2.4rem, 7vw, 3.6rem)/1.1 var(--serif); margin: 0; letter-spacing: .06em; }
+h2 { font: 400 1.5rem/1.3 var(--serif); margin: 0 0 .25rem; letter-spacing: .04em; }
+.kicker { margin: .5rem 0 0; color: var(--muted); letter-spacing: .08em; }
+.lede { margin: 1.5rem 0 0; max-width: 40em; }
+.lede b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.lede .v { color: var(--void); }
+.lede .c { color: var(--crowd); }
+.desc { margin: 0 0 1rem; color: var(--muted); font-size: .9rem; max-width: 42em; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; font-size: .85rem; color: var(--muted); margin-bottom: .75rem; }
+.sw { display: inline-block; width: .85em; height: .85em; margin-right: .4em; vertical-align: -.08em; border: 1px solid var(--faint); }
+.mapbox { position: relative; }
+canvas { display: block; max-width: 100%; touch-action: manipulation; cursor: crosshair; border: 1px solid var(--faint); }
+.tip { position: absolute; z-index: 2; pointer-events: none; max-width: 17em; padding: .5rem .75rem; background: var(--paper); border: 1px solid var(--faint); box-shadow: 0 4px 16px rgba(0,0,0,.12); font-size: .85rem; line-height: 1.6; }
+.tip strong { display: block; font-weight: 600; }
+.toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: 1rem; }
+button, input { font: inherit; color: inherit; }
+button { background: var(--ink); color: var(--paper); border: 0; padding: .55rem 1rem; cursor: pointer; letter-spacing: .04em; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--void); outline-offset: 2px; }
+input { background: var(--paper); border: 1px solid var(--faint); padding: .5rem .75rem; min-width: 14rem; max-width: 100%; }
+
+.card { margin-top: 1rem; padding: 1.25rem 1.5rem; background: var(--panel); border-left: 3px solid var(--void); }
+.card.crowded { border-left-color: var(--crowd); }
+.card.plain { border-left-color: var(--normal); }
+.card .pair { font: 400 1.6rem/1.3 var(--serif); margin: 0; word-break: break-word; }
+.card .pair span { color: var(--muted); margin: 0 .35em; }
+.card p { margin: .35rem 0 0; }
+.card .nums { font-variant-numeric: tabular-nums; }
+.card .shade { color: var(--muted); font-size: .92rem; }
+.card ul.ex { margin: .35rem 0 0; padding-left: 1.2rem; font-size: .85rem; color: var(--muted); }
+.card ul.ex li { overflow-wrap: anywhere; }
+.card .actions { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .75rem; font-size: .9rem; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin: -.25rem 0 .75rem; }
+.tab { background: transparent; color: var(--ink); border: 1px solid var(--faint); padding: .25rem .75rem; font-size: .85rem; }
+.tab[aria-selected="true"] { background: var(--crowd); border-color: var(--crowd); color: var(--paper); }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 2.5rem; }
+.wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: .4rem .5rem; border-bottom: 1px solid var(--faint); text-align: left; white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; font-size: .8rem; letter-spacing: .04em; }
+td.num, th.num { text-align: right; }
+tbody tr { cursor: pointer; }
+tbody tr:hover td { background: var(--panel); }
+.empty td { cursor: default; color: var(--muted); }
+
+h3 { font: 500 .95rem/1.4 var(--sans); margin: 0 0 .5rem; letter-spacing: .04em; }
+.cols3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 2rem; }
+.arrow { color: var(--muted); }
+details summary { cursor: pointer; font: 400 1.25rem/1.4 var(--serif); }
+details div { max-width: 42em; }
+details p { margin: .75rem 0 0; }
+footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--faint); padding-top: 1.25rem; }
+.loading { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>空白地図</h1>
+    <p class="kicker">GitHubのtopic同士が、まだ出会っていない場所</p>
+    <p class="lede" id="lede"><span class="loading">地図を読み込んでいます…</span></p>
+  </header>
+
+  <section id="map" aria-labelledby="map-h">
+    <h2 id="map-h">地図</h2>
+    <p class="desc">上位300のtopicを縦横に並べ、全組み合わせを塗り分けた。似た文脈で使われるtopicほど近くに並ぶので、塊は「同じ世界」、その間の朱色は「世界と世界の間の空白」になる。マスを押すと、その組み合わせの数字が出る。</p>
+    <div class="legend" id="legend"></div>
+    <div class="mapbox" id="mapbox">
+      <canvas id="canvas" role="img" aria-label="上位topic同士の全組み合わせを、予想より多いか少ないかで塗り分けた正方形の地図"></canvas>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <div class="toolbar">
+      <button id="random" type="button" disabled>空白をひとつ引く</button>
+      <label for="topic" class="sr">topicで探す</label>
+      <input id="topic" list="topics" placeholder="topicで探す（例: robotics）" autocomplete="off" disabled>
+      <datalist id="topics"></datalist>
+    </div>
+    <div id="card"></div>
+  </section>
+
+  <div class="cols">
+    <section aria-labelledby="voids-h">
+      <h2 id="voids-h">意味深な空白</h2>
+      <p class="desc">予想では何件もあるはずなのに、1件も見つからなかった組。上ほど「あってもおかしくない」。</p>
+      <div class="wrap"><table>
+        <thead><tr><th>topic</th><th>topic</th><th class="num">観測</th><th class="num">予想</th></tr></thead>
+        <tbody id="voids"><tr class="empty"><td colspan="4">読み込み中…</td></tr></tbody>
+      </table></div>
+    </section>
+    <section aria-labelledby="crowd-h">
+      <h2 id="crowd-h">混雑地帯</h2>
+      <p class="desc" id="crowd-desc"></p>
+      <div class="tabs" id="crowd-tabs" role="tablist"></div>
+      <div class="wrap"><table>
+        <thead><tr><th>topic</th><th>topic</th><th class="num">観測</th><th class="num">予想</th></tr></thead>
+        <tbody id="crowded"><tr class="empty"><td colspan="4">読み込み中…</td></tr></tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <section id="changes" aria-labelledby="changes-h" hidden>
+    <h2 id="changes-h">前の版からの変化</h2>
+    <p class="desc" id="changes-desc"></p>
+    <div class="cols3">
+      <div><h3>埋まった空白</h3><div class="wrap"><table>
+        <thead><tr><th>topic</th><th>topic</th><th class="num">観測</th></tr></thead>
+        <tbody id="ch-filled"></tbody></table></div></div>
+      <div><h3>新しく現れた空白</h3><div class="wrap"><table>
+        <thead><tr><th>topic</th><th>topic</th><th class="num">予想</th></tr></thead>
+        <tbody id="ch-new"></tbody></table></div></div>
+      <div><h3>混み始めた組</h3><div class="wrap"><table>
+        <thead><tr><th>topic</th><th>topic</th><th class="num">観測</th></tr></thead>
+        <tbody id="ch-rising"></tbody></table></div></div>
+    </div>
+  </section>
+
+  <details>
+    <summary>この地図の読み方と限界</summary>
+    <div>
+      <p>対象は、スター10以上でtopicの付いたGitHubの公開リポジトリ。版ごとに、作成日の全期間を巡回して全件集めている。予想件数は「ふつうの組ならこのくらい」という件数。2つのtopicが無関係だった場合の件数を、topicを多く付けたリポジトリほど組を多く生むことも織り込んで出し、topic同士がふつうどのくらい交わるかの水準に合わせて補正している。予想があるのに0件の組を空白、ふつうの組の4分の1以下を「有意に少ない」、4倍以上を混雑とした（どれも、ポアソン分布で5%未満の偏りに限る）。スターを買って宣伝用のリポジトリを量産しているスパム網は、見つけしだい集計から外している。</p>
+      <p>0件は「この版のデータで、2つのtopicが同じリポジトリに付いていなかった」という意味でしかない。topicは作者が自分で付けるもので、付けていないリポジトリも、GitHubの外にあるものも、別の言葉で呼ばれているものも見えない。空白は「誰も作っていない」証拠ではなく、確かめに行く場所の候補。予想件数が小さい組は、0件でも何とも言えないので塗っていない。</p>
+      <p>言語名（python など）とメタなtopic（hacktoberfest など）は地図の意味が薄いので外し、攻撃やセンシティブな用途を連想させるtopicも、組み合わせが提案に見えないよう外した。表記ゆれ（golang と go など）はまとめてある。作られたばかりのリポジトリはまだスターが少ないので、各版の直近の数週間ぶんは実際より薄く写る。</p>
+      <p>地図は版ごとに更新され、リアルタイムには動かない。空白を埋めるためだけにリポジトリを作ったりtopicを盛ったりしても、すぐには反映されない。</p>
+    </div>
+  </details>
+
+  <footer id="footer">空白地図 ・ 集計の手順と過去の版は <a id="repo-link" href="#">GitHubのリポジトリ</a> にある。データは <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja" rel="license">CC BY-SA 4.0</a>、コードは MIT。</footer>
+</main>
+
+<script>
+(() => {
+  const CROWD_KINDS = [['bridge', '世界をまたぐ'], ['mid', '中間'], ['within', '同じ世界'], ['trivial', '自明']];
+  const CROWD_DESC = {
+    bridge: 'ふだん付き合う相手がまるで違う2つのtopicなのに、よく一緒に付けられている組。界隈と界隈をつなぐ組み合わせ。同じ綴りで別の意味のtopicが混じることもある。',
+    mid: '付き合う相手が半分くらい重なる2つのtopicの、よく一緒に付けられている組。',
+    within: '付き合う相手がよく似た、同じ界隈どうしの組。当然に近い混雑。',
+    trivial: '版違い（windows-10 と windows-11）、一部分（discord と discord-bot）、言い換えなど、一緒にあって当然の組。地図では薄く塗ってある。',
+    all: '予想よりはるかに多く一緒に付けられている組（観測15件以上）。',
+  };
+  const KIND_LABEL = { bridge: '世界をまたぐ混雑', mid: '混雑（中間）', within: '同じ世界の混雑', trivial: '自明な組' };
+  const LABEL = { void: '有意な空白', sparse: '有意に少ない', crowded: '有意に多い', normal: 'ほぼ予想どおり', unknown: '判定できない（データ不足）' };
+  const CODE = { normal: 1, unknown: 2, sparse: 3, void: 4, crowded: 5 };
+  const num = new Intl.NumberFormat('ja-JP');
+  const dec = new Intl.NumberFormat('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const $ = (id) => document.getElementById(id);
+  const owner = location.hostname.endsWith('github.io') ? location.hostname.split('.')[0] : '';
+  const repo = location.pathname.split('/').filter(Boolean)[0] || '';
+  $('repo-link').href = owner && repo ? `https://github.com/${owner}/${repo}` : 'https://github.com/';
+
+  const state = { crowdKind: 'bridge', md: null, sel: null, hover: null, focus: null, size: 0, dpr: 1, base: document.createElement('canvas'), colors: {} };
+
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  function rgba(hex, a) {
+    const h = hex.replace('#', '');
+    const v = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+    const n = parseInt(v, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const hashOf = (r) => `#${encodeURIComponent(r.a)}+${encodeURIComponent(r.b)}`;
+
+  function model(topics, pairs) {
+    const n = topics.length;
+    const names = new Array(n);
+    const pos = new Map();
+    topics.forEach((r) => { names[r.order] = r.topic; pos.set(r.topic, r.order); });
+    const st = new Uint8Array(n * n);
+    const ratio = new Float32Array(n * n);
+    const row = new Int32Array(n * n).fill(-1);
+    const byKey = new Map();
+    pairs.forEach((r, k) => {
+      const i = pos.get(r.a); const j = pos.get(r.b);
+      if (i == null || j == null) return;
+      st[i * n + j] = st[j * n + i] = r.kind === 'trivial' ? 6 : (CODE[r.status] || 0);
+      ratio[i * n + j] = ratio[j * n + i] = r.ratio;
+      row[i * n + j] = row[j * n + i] = k;
+      byKey.set(pairKey(r.a, r.b), k);
+    });
+    return { n, names, pos, st, ratio, row, pairs, byKey };
+  }
+
+  function readColors() {
+    state.colors = { void: css('--void'), crowd: css('--crowd'), normal: css('--normal'), ink: css('--ink'), paper: css('--paper') };
+  }
+
+  function drawBase() {
+    const md = state.md; if (!md) return;
+    const size = Math.max(Math.min($('mapbox').clientWidth, 960), 240);
+    const dpr = window.devicePixelRatio || 1;
+    state.size = size; state.dpr = dpr;
+    const cv = $('canvas');
+    for (const c of [cv, state.base]) { c.width = Math.round(size * dpr); c.height = Math.round(size * dpr); }
+    cv.style.width = size + 'px'; cv.style.height = size + 'px';
+    const ctx = state.base.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = state.colors.paper; ctx.fillRect(0, 0, size, size);
+    const n = md.n; const cell = size / n; const w = Math.max(cell, 1);
+    const fills = { 1: state.colors.normal, 3: rgba(state.colors.void, 0.45), 4: state.colors.void };
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        if (i === j) continue;
+        const s = md.st[i * n + j];
+        if (s === 6) ctx.fillStyle = rgba(state.colors.crowd, 0.18);
+        else if (s === 5) ctx.fillStyle = rgba(state.colors.crowd, Math.min(1, 0.3 + md.ratio[i * n + j] / 7));
+        else if (fills[s]) ctx.fillStyle = fills[s];
+        else continue;
+        ctx.fillRect(j * cell, i * cell, w, w);
+      }
+    }
+    paint();
+  }
+
+  function paint() {
+    const md = state.md; if (!md) return;
+    const ctx = $('canvas').getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(state.base, 0, 0);
+    ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    const size = state.size; const cell = size / md.n;
+    if (state.focus != null) {
+      ctx.fillStyle = rgba(state.colors.ink, 0.1);
+      ctx.fillRect(0, state.focus * cell, size, cell);
+      ctx.fillRect(state.focus * cell, 0, cell, size);
+    }
+    for (const [h, a] of [[state.hover, 0.08], [state.sel, 0.14]]) {
+      if (!h) continue;
+      ctx.fillStyle = rgba(state.colors.ink, a);
+      ctx.fillRect(0, h.i * cell, size, cell);
+      ctx.fillRect(h.j * cell, 0, cell, size);
+    }
+    if (state.sel) {
+      const s = Math.max(cell * 3, 10);
+      ctx.strokeStyle = state.colors.ink; ctx.lineWidth = 1.5;
+      ctx.strokeRect(state.sel.j * cell + cell / 2 - s / 2, state.sel.i * cell + cell / 2 - s / 2, s, s);
+    }
+  }
+
+  function at(ev) {
+    const r = $('canvas').getBoundingClientRect();
+    const cell = state.size / state.md.n;
+    return { i: Math.floor((ev.clientY - r.top) / cell), j: Math.floor((ev.clientX - r.left) / cell), x: ev.clientX - r.left, y: ev.clientY - r.top };
+  }
+  function rowAt(i, j) {
+    const md = state.md;
+    if (i === j || i < 0 || j < 0 || i >= md.n || j >= md.n) return null;
+    const k = md.row[i * md.n + j];
+    return k < 0 ? null : md.pairs[k];
+  }
+
+  const searchUrl = (r) => `https://github.com/search?q=${encodeURIComponent(`topic:${r.a} topic:${r.b}`)}&type=repositories`;
+
+  function select(r, scroll) {
+    const md = state.md; const card = $('card');
+    if (!r) { state.sel = null; card.replaceChildren(); paint(); return; }
+    state.sel = { i: md.pos.get(r.a), j: md.pos.get(r.b) };
+    const kind = r.status === 'crowded' ? 'crowded' : (r.status === 'void' || r.status === 'sparse') ? '' : 'plain';
+    const c = el('div', 'card ' + kind);
+    const pair = el('p', 'pair');
+    pair.append(document.createTextNode(r.a), el('span', '', '×'), document.createTextNode(r.b));
+    const actions = el('div', 'actions');
+    const a = el('a', '', 'GitHubで確かめる'); a.href = searchUrl(r); a.target = '_blank'; a.rel = 'noopener';
+    const share = el('a', '', 'この組へのリンク'); share.href = hashOf(r);
+    actions.append(a, share);
+    const extra = [];
+    if (r.probe) {
+      const p = r.probe;
+      if (p.all > 0) {
+        const parts = [];
+        if (p.low) parts.push(`スター1〜9に ${num.format(p.low)}件`);
+        if (p.zero) parts.push(`スター0に ${num.format(p.zero)}件`);
+        const where = parts.length ? parts.join('、') : `スター10未満に ${num.format(p.all)}件`;
+        extra.push(el('p', 'shade', `日陰の空白：${where}（持ち主 ${num.format(p.owners)}人）。試みはあったが、日の目を見ていない。`));
+        const ul = el('ul', 'ex');
+        p.ex.forEach((e) => {
+          const li = el('li'); const a = el('a', '', e.r); a.href = `https://github.com/${e.r}`; a.target = '_blank'; a.rel = 'noopener';
+          li.append(a, document.createTextNode(` ★${num.format(e.s)}${e.x ? ' ・ ' + e.x : ''}`)); ul.append(li);
+        });
+        extra.push(ul);
+      } else {
+        const tx = el('ul', 'ex');
+        (p.text_ex || []).forEach((e) => {
+          const li = el('li'); const a = el('a', '', e.r); a.href = `https://github.com/${e.r}`; a.target = '_blank'; a.rel = 'noopener';
+          li.append(a, document.createTextNode(` ★${num.format(e.s)}${e.x ? ' ・ ' + e.x : ''}`)); tx.append(li);
+        });
+        if (tx.childElementCount) extra.push(tx);
+        extra.splice(extra.length - (tx.childElementCount ? 1 : 0), 0, el('p', 'shade', p.text
+          ? `topicを付けたリポジトリは、スター0まで含めて0件。名前か説明文に両方の言葉があるものは ${num.format(p.text)}件。`
+          : 'スター0まで含めて0件。名前や説明文にも両方の言葉は見当たらない。どの層にもない空白。'));
+      }
+    }
+    c.append(pair, el('p', 'nums', `観測 ${num.format(r.observed)}件 ／ 予想 ${dec.format(r.expected)}件`), el('p', '', (r.kind ? KIND_LABEL[r.kind] : LABEL[r.status]) || ''), ...extra, actions);
+    card.replaceChildren(c);
+    paint();
+    if (scroll) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function pick(r, scroll) { select(r, scroll); if (r) history.replaceState(null, '', hashOf(r)); }
+
+  function fillTable(tb, rows) {
+    if (!rows.length) { const tr = el('tr', 'empty'); const td = el('td', '', '該当する組はない'); td.colSpan = 4; tr.append(td); tb.replaceChildren(tr); return; }
+    tb.replaceChildren(...rows.map((r) => {
+      const tr = el('tr');
+      tr.append(el('td', '', r.a), el('td', '', r.b), el('td', 'num', num.format(r.observed)), el('td', 'num', dec.format(r.expected)));
+      tr.addEventListener('click', () => pick(r, true));
+      return tr;
+    }));
+  }
+
+  function tables(topic) {
+    const has = (r) => !topic || r.a === topic || r.b === topic;
+    const P = state.md.pairs;
+    fillTable($('voids'), P.filter((r) => r.status === 'void' && has(r)).sort((x, y) => y.expected - x.expected).slice(0, 30));
+    const k = state.crowdKind;
+    const pool = P.filter((r) => r.status === 'crowded' && r.observed >= 15 && has(r) && (r.kind ? r.kind === k : k === 'all'));
+    fillTable($('crowded'), pool.sort((x, y) => (y.observed - y.expected) - (x.observed - x.expected)).slice(0, 20));
+    $('crowd-desc').textContent = CROWD_DESC[k] || CROWD_DESC.all;
+    [...$('crowd-tabs').children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.k === k)));
+    $('voids-h').textContent = topic ? `「${topic}」の空白` : '意味深な空白';
+    $('crowd-h').textContent = topic ? `「${topic}」の混雑` : '混雑地帯';
+  }
+
+  function legend() {
+    const L = $('legend'); L.replaceChildren();
+    [['有意な空白', state.colors.void], ['有意に少ない', rgba(state.colors.void, 0.45)], ['予想どおり', state.colors.normal], ['有意に多い', state.colors.crowd], ['自明な組', rgba(state.colors.crowd, 0.18)], ['判定できない', 'transparent']].forEach(([t, c]) => {
+      const s = el('span'); const sw = el('i', 'sw'); sw.style.background = c; s.append(sw, document.createTextNode(t)); L.append(s);
+    });
+  }
+
+  function fromHash() {
+    if (!state.md) return;
+    const [a, b] = location.hash.slice(1).split('+').map((x) => decodeURIComponent(x || ''));
+    const k = state.md.byKey.get(pairKey(a, b));
+    if (k != null) select(state.md.pairs[k], true);
+  }
+
+  async function load() {
+    try {
+      const [t, p, s] = await Promise.all(['topics', 'pairs', 'stats'].map((f) =>
+        fetch(`data/${f}.json`).then((r) => { if (!r.ok) throw new Error(f); return r.json(); })));
+      state.md = model(t.rows, p.rows);
+      readColors(); legend(); drawBase();
+      const b = (txt, cls) => el('b', cls || '', txt);
+      $('lede').replaceChildren(
+        document.createTextNode(`${s.end}までに作られた、スター10以上・topicありの公開リポジトリ `), b(num.format(s.repos)),
+        document.createTextNode(' 件から、よく使われる '), b(num.format(s.topics)),
+        document.createTextNode(' のtopicを総当たりにした '), b(num.format(s.pairs)),
+        document.createTextNode(' 組を調べた。あってもおかしくないのに1件もない空白は '), b(num.format(s.void), 'v'),
+        document.createTextNode(' 組、予想よりはるかに混み合っている組は '), b(num.format(s.crowded), 'c'),
+        document.createTextNode(' 組。'));
+      if (s.void_true != null) {
+        $('lede').append(document.createTextNode(' 空白のうち、スター0まで探しても1件もないものは '), b(num.format(s.void_true), 'v'),
+          document.createTextNode(' 組、日の当たらない層には試みがあるものは '), b(num.format(s.void_shade)), document.createTextNode(' 組。'));
+      }
+      const dl = $('topics');
+      [...state.md.names].sort().forEach((n) => { const o = document.createElement('option'); o.value = n; dl.append(o); });
+      const hasKinds = state.md.pairs.some((r) => r.kind);
+      if (!hasKinds) state.crowdKind = 'all';
+      const tabs = $('crowd-tabs'); tabs.replaceChildren();
+      if (hasKinds) CROWD_KINDS.forEach(([k, label]) => {
+        const b = el('button', 'tab', label); b.type = 'button'; b.dataset.k = k; b.setAttribute('role', 'tab');
+        b.addEventListener('click', () => { state.crowdKind = k; tables(state.topic || null); });
+        tabs.append(b);
+      });
+      tables(null);
+      $('random').disabled = false; $('topic').disabled = false;
+      $('footer').append(document.createTextNode(` この版: ${s.sweep}（${s.start}〜${s.end}）。`));
+      changes();
+      fromHash();
+    } catch (e) {
+      $('lede').textContent = '地図のデータを読み込めなかった。ページを開き直すと再読み込みされる。';
+      ['voids', 'crowded'].forEach((id) => { $(id).innerHTML = '<tr class="empty"><td colspan="4">データを読み込めなかった</td></tr>'; });
+    }
+  }
+
+  async function changes() {
+    let c;
+    try { const r = await fetch('data/changes.json'); if (!r.ok) return; c = await r.json(); } catch (e) { return; }
+    if (!c || !c.prev_sweep) return;
+    $('changes-desc').textContent = `版 ${c.prev_sweep} と、今の版 ${c.sweep} を比べたもの。データの量や上位topicの顔ぶれも版ごとに少し変わるので、目安として見てほしい。`;
+    const md = state.md;
+    const fill = (id, rows, cellOf) => {
+      const tb = $(id);
+      if (!rows.length) { const tr = el('tr', 'empty'); const td = el('td', '', 'なし'); td.colSpan = 3; tr.append(td); tb.replaceChildren(tr); return; }
+      tb.replaceChildren(...rows.slice(0, 10).map((r) => {
+        const tr = el('tr'); const td = el('td', 'num');
+        td.append(...cellOf(r));
+        tr.append(el('td', '', r.a), el('td', '', r.b), td);
+        const k = md.byKey.get(pairKey(r.a, r.b));
+        if (k != null) tr.addEventListener('click', () => pick(md.pairs[k], true)); else tr.className = 'empty';
+        return tr;
+      }));
+    };
+    const move = (a, b) => [document.createTextNode(num.format(a)), el('span', 'arrow', ' → '), document.createTextNode(num.format(b))];
+    fill('ch-filled', c.filled, (r) => move(r.prev_observed, r.observed));
+    fill('ch-new', c.new_voids, (r) => [document.createTextNode(dec.format(r.expected))]);
+    fill('ch-rising', c.rising, (r) => move(r.prev_observed, r.observed));
+    $('changes').hidden = false;
+  }
+
+  const cv = $('canvas'); const tip = $('tip');
+  cv.addEventListener('pointermove', (ev) => {
+    if (!state.md || ev.pointerType !== 'mouse') return;
+    const h = at(ev); const r = rowAt(h.i, h.j);
+    state.hover = r ? h : null; paint();
+    if (!r) { tip.hidden = true; return; }
+    tip.replaceChildren(el('strong', '', `${r.a} × ${r.b}`), document.createTextNode(`観測 ${num.format(r.observed)}件 ／ 予想 ${dec.format(r.expected)}件`), el('br'), document.createTextNode(LABEL[r.status] || ''));
+    tip.hidden = false;
+    const w = tip.offsetWidth; const box = $('mapbox').clientWidth;
+    tip.style.left = Math.min(Math.max(h.x + 14, 0), Math.max(box - w, 0)) + 'px';
+    tip.style.top = (h.y + 16) + 'px';
+  });
+  cv.addEventListener('pointerleave', () => { state.hover = null; tip.hidden = true; paint(); });
+  cv.addEventListener('click', (ev) => { if (state.md) { const h = at(ev); pick(rowAt(h.i, h.j), false); } });
+  $('random').addEventListener('click', () => {
+    const f = state.focus; const md = state.md;
+    const v = md.pairs.filter((r) => r.status === 'void' && (f == null || md.pos.get(r.a) === f || md.pos.get(r.b) === f));
+    if (v.length) pick(v[Math.floor(Math.random() * v.length)], true);
+  });
+  $('topic').addEventListener('input', (ev) => {
+    const t = ev.target.value.trim();
+    const ok = state.md && state.md.pos.has(t);
+    state.focus = ok ? state.md.pos.get(t) : null;
+    state.topic = ok ? t : null;
+    tables(ok ? t : null);
+    paint();
+  });
+  window.addEventListener('hashchange', fromHash);
+  let rt;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawBase, 150); });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); legend(); drawBase(); });
+  load();
+})();
+</script>
+</body>
+</html>
