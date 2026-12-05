@@ -98,5 +98,24 @@
   "crowded_within": 3280,
   "crowded_mid": 3289,
   "crowded_bridge": 326
+ },
+ {
+  "sweep": "2026-12-05",
+  "start": "2008-01-01",
+  "end": "2026-12-04",
+  "repos": 1061350,
+  "spam_excluded": 2763,
+  "calibration": 0.2075,
+  "topics": 300,
+  "pairs": 44850,
+  "void": 3832,
+  "sparse": 2258,
+  "crowded": 6976,
+  "normal": 28077,
+  "unknown": 3707,
+  "crowded_trivial": 54,
+  "crowded_within": 3292,
+  "crowded_mid": 3303,
+  "crowded_bridge": 327
  }
 ]
